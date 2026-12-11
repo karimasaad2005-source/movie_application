@@ -6,7 +6,7 @@ import 'bloc/browse_event.dart';
 import 'core/network/dio_client.dart';
 import 'core/storage/token_storage.dart';
 import 'features/auth/data/auth_repository.dart';
-import 'features/splash/presentation/splash_screen.dart';
+import 'features/auth/splash/presentation/splash_screen.dart';
 import 'repository/movie_repository.dart';
 
 void main() {
@@ -55,7 +55,8 @@ class _MovieAppState extends State<MovieApp> {
       providers: [
         RepositoryProvider<AuthRepository>.value(value: _authRepository),
         RepositoryProvider<DioClient>.value(value: _dioClient),
-        RepositoryProvider<MovieRepository>(create: (_) => MovieRepository()),
+        RepositoryProvider<MovieRepository>(
+            create: (_) => MovieRepository(dioClient: _dioClient)),
       ],
       child: MultiBlocProvider(
         providers: [

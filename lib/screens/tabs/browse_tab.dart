@@ -3,7 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../bloc/browse_bloc.dart';
 import '../../bloc/browse_state.dart';
 import '../../model/movie_model.dart';
-import '../../repository/movie_repository.dart';
+import '../details/movie_details_placeholder.dart';
+
 
 
 class BrowsePage extends StatefulWidget {
@@ -23,47 +24,11 @@ class _BrowsePageState extends State<BrowsePage> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  void _openMovieDetails(BuildContext context, Movie movie) async {
-
-
-    final ctx = context;
-
-    try {
-      final repo = RepositoryProvider.of<MovieRepository>(ctx, listen: false);
-
-      await repo.saveToHistory('demoUser', movie);
-
-      if (!mounted) return;
-
-    } catch (_) {
-      if (!mounted) return;
-    }
-
-    showDialog(
-      context: ctx,
-      builder: (_) => AlertDialog(
-        backgroundColor: Colors.black,
-        title: Text(movie.title, style: const TextStyle(color: Colors.white)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (movie.largeCoverImage.isNotEmpty)
-              Image.network(movie.largeCoverImage, height: 180),
-            const SizedBox(height: 8),
-            Text(
-              movie.summary,
-              maxLines: 6,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white70),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close', style: TextStyle(color: Colors.yellow)),
-          ),
-        ],
+  void _openMovieDetails(Movie movie) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MovieDetailsPlaceholder(movie: movie),
       ),
     );
   }
@@ -163,7 +128,7 @@ class _BrowsePageState extends State<BrowsePage> with TickerProviderStateMixin {
                           final movie = movies[index];
 
                           return GestureDetector(
-                            onTap: () => _openMovieDetails(context, movie),
+                            onTap: () => _openMovieDetails( movie),
                             child: Container(
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(22),

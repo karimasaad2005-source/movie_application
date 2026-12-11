@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:movie_app/common/app_assets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:movie_app/screens/tabs/home_screen.dart';
-import 'package:movie_app/screens/tabs/profile_tab.dart';
 import 'package:movie_app/screens/tabs/search_tab.dart';
 import '../common/app_color.dart';
 import '../cubit/profile_screen_cubit.dart';
@@ -24,7 +23,6 @@ class _MainLayerState extends State<MainLayer> {
     HomeScreen(),
     SearchScreen(),
     BrowsePage(),
-    ProfileScreen(),
     // MultiBlocProvider(
     //   providers: [
     //     BlocProvider(create: (context) => ProfileCubit()..getUser()),
@@ -100,3 +98,4 @@ class _MainLayerState extends State<MainLayer> {
     );
   }
 }
+
