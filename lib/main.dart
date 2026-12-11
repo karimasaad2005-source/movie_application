@@ -45,7 +45,7 @@ class _MovieAppState extends State<MovieApp> {
   void _backToSplash() {
     _navigatorKey.currentState?.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const SplashScreen()),
-          (_) => false,
+      (_) => false,
     );
   }
 
@@ -56,14 +56,15 @@ class _MovieAppState extends State<MovieApp> {
         RepositoryProvider<AuthRepository>.value(value: _authRepository),
         RepositoryProvider<DioClient>.value(value: _dioClient),
         RepositoryProvider<MovieRepository>(
-            create: (_) => MovieRepository(dioClient: _dioClient)),
+          create: (_) => MovieRepository(dioClient: _dioClient),
+        ),
       ],
       child: MultiBlocProvider(
         providers: [
           BlocProvider(
-            create: (context) => BrowseBloc(
-              movieRepository: context.read<MovieRepository>(),
-            )..add(FetchBrowse()),
+            create: (context) =>
+                BrowseBloc(movieRepository: context.read<MovieRepository>())
+                  ..add(FetchBrowse()),
           ),
         ],
         child: MaterialApp(

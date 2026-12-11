@@ -7,6 +7,10 @@ class ApiException implements Exception {
   final int? statusCode;
 
   factory ApiException.fromDio(DioException e) {
+
+// ignore: avoid_print
+print('API ERROR: ${e.response?.statusCode} ${e.response?.data}');
+
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:

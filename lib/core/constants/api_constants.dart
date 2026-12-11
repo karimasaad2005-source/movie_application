@@ -1,6 +1,10 @@
 class ApiConstants {
   ApiConstants._();
 
+  /// true = fake server (the real API is down).
+  /// Set to false when the real API works again.
+  static const bool useMockApi = true;
+
   // Route API (Auth, Profile, Favorites)
   static const String baseUrl = 'https://route-movie-apis.vercel.app/';
   static const String login = 'auth/login';

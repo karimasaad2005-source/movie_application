@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import '../constants/api_constants.dart';
 import '../storage/token_storage.dart';
+import 'mock_api_interceptor.dart';
 
 class DioClient {
   DioClient({
@@ -9,6 +10,9 @@ class DioClient {
   })  : api = _createDio(ApiConstants.baseUrl),
         yts = _createDio(ApiConstants.ytsBaseUrl) {
     api.interceptors.add(_AuthInterceptor(tokenStorage, onUnauthorized));
+    if (ApiConstants.useMockApi) {
+      api.interceptors.add(MockApiInterceptor());
+    }
   }
 
   final Dio api;
