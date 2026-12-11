@@ -1,104 +1,74 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:movie_app/common/app_assets.dart';
-import 'package:movie_app/screens/onboard/onboarding1.dart';
-import 'package:firebase_core/firebase_core.dart';
+
 import 'bloc/browse_bloc.dart';
 import 'bloc/browse_event.dart';
-import 'firebase_options.dart';
+import 'core/network/dio_client.dart';
+import 'core/storage/token_storage.dart';
+import 'features/auth/data/auth_repository.dart';
+import 'features/splash/presentation/splash_screen.dart';
 import 'repository/movie_repository.dart';
 
-
-
-
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-
-
-  if (Firebase.apps.isEmpty) {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-  }
-
   runApp(const MovieApp());
 }
 
-class MovieApp extends StatelessWidget {
+class MovieApp extends StatefulWidget {
   const MovieApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return RepositoryProvider(
-      create: (_) => MovieRepository,
-      child: MultiBlocProvider(
-        providers: [
-          BlocProvider(
-            create: (_) =>
-            BrowseBloc(movieRepository: MovieRepository())..add(FetchBrowse()),
-          ),
-        ],
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          home: const SplashScreen(),
-        ),
-      ),
-    );
-  }
+  State<MovieApp> createState() => _MovieAppState();
 }
 
-class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+class _MovieAppState extends State<MovieApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  late final TokenStorage _tokenStorage;
+  late final DioClient _dioClient;
+  late final AuthRepository _authRepository;
 
-  @override
-  State<SplashScreen> createState() => _SplashScreenState();
-}
-
-class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
+    _tokenStorage = TokenStorage();
+    _dioClient = DioClient(
+      tokenStorage: _tokenStorage,
+      onUnauthorized: _backToSplash,
+    );
+    _authRepository = AuthRepository(
+      dioClient: _dioClient,
+      tokenStorage: _tokenStorage,
+    );
+  }
 
-    Timer(const Duration(seconds: 4), () {
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const Onboarding1()),
-        );
-      }
-    });
+  /// Called when the server says the token is invalid (401).
+  void _backToSplash() {
+    _navigatorKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const SplashScreen()),
+          (_) => false,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Spacer(flex: 2),
-            Image.asset(
-              AppAssets.splashScreenLogo,
-              height: 118,
-              width: 121,
-              fit: BoxFit.cover,
-            ),
-            Spacer(flex: 3),
-            Image.asset(
-              AppAssets.routeLogo,
-              width: 180,
-              height: 76,
-            ),
-            SizedBox(height: 10),
-            Image.asset(
-              AppAssets.textLogo,
-              width: 244,
-              height: 38,
-            ),
-            Spacer(flex: 2),
-          ],
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider<AuthRepository>.value(value: _authRepository),
+        RepositoryProvider<DioClient>.value(value: _dioClient),
+        RepositoryProvider<MovieRepository>(create: (_) => MovieRepository()),
+      ],
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider(
+            create: (context) => BrowseBloc(
+              movieRepository: context.read<MovieRepository>(),
+            )..add(FetchBrowse()),
+          ),
+        ],
+        child: MaterialApp(
+          navigatorKey: _navigatorKey,
+          debugShowCheckedModeBanner: false,
+          home: const SplashScreen(),
         ),
       ),
     );

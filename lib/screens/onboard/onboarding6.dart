@@ -3,7 +3,7 @@ import 'package:movie_app/screens/onboard/onboarding5.dart';
 
 import '../../common/app_assets.dart';
 import '../../common/app_color.dart';
-import '../../auth/login_screen.dart';
+import '../../features/auth/presentation/screens/login_screen.dart';
 class Onboarding6 extends StatefulWidget {
   const Onboarding6({super.key});
 
