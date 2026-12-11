@@ -44,6 +44,23 @@ class MovieRepository {
     return fetchMovies(limit: limit);
   }
 
+  /// Search by movie title / actor / director.
+  Future<List<Movie>> searchMovies(String query, {int limit = 30}) async {
+    try {
+      final response = await _dio.get(
+        ApiConstants.listMovies,
+        queryParameters: {'query_term': query, 'limit': limit},
+      );
+      final moviesJson = response.data['data']?['movies'] as List<dynamic>?;
+      if (moviesJson == null) return [];
+      return moviesJson
+          .map((m) => Movie.fromJson(m as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+
   Future<MovieDetails> fetchMovieDetails(int movieId) async {
     try {
       final response = await _dio.get(
