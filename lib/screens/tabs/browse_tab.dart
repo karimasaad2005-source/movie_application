@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../bloc/browse_bloc.dart';
 import '../../bloc/browse_state.dart';
+import '../../common/app_color.dart';
 import '../../model/movie_model.dart';
 import 'details_screen.dart';
-
-
 
 class BrowsePage extends StatefulWidget {
   const BrowsePage({super.key});
@@ -16,7 +16,6 @@ class BrowsePage extends StatefulWidget {
 
 class _BrowsePageState extends State<BrowsePage> with TickerProviderStateMixin {
   TabController? _tabController;
-  int selectedBottomIndex = 0;
 
   @override
   void dispose() {
@@ -40,160 +39,195 @@ class _BrowsePageState extends State<BrowsePage> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0F0F),
-      body: BlocBuilder<BrowseBloc, BrowseState>(
-        builder: (context, state) {
-          if (state is BrowseLoading) {
-            return const Center(child: CircularProgressIndicator());
-          } else if (state is BrowseError) {
-            return Center(
-              child: Text(
-                'Error: ${state.message}',
-                style: const TextStyle(color: Colors.white),
-              ),
-            );
-          } else if (state is BrowseLoaded) {
-            final genres = state.genres;
-
-            _tabController ??=
-            TabController(length: genres.length, vsync: this)
-              ..addListener(() {
-                setState(() {});
-              });
-
-            return Column(
-              children: [
-                const SizedBox(height: 40),
-
-                SizedBox(
-                  height: 55,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    itemCount: genres.length,
-                    itemBuilder: (ctx, i) {
-                      final selected = _tabController!.index == i;
-
-                      return GestureDetector(
-                        onTap: () {
-                          _tabController!.animateTo(i);
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          margin: const EdgeInsets.symmetric(horizontal: 7),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 22, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: selected ? Colors.yellow : Colors.black,
-                            border: Border.all(color: Colors.yellow, width: 2),
-                            borderRadius: BorderRadius.circular(25),
-                          ),
-                          child: Text(
-                            genres[i],
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: selected ? Colors.black : Colors.yellow,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+      backgroundColor: AppColors.blackColor,
+      body: SafeArea(
+        child: BlocBuilder<BrowseBloc, BrowseState>(
+          builder: (context, state) {
+            if (state is BrowseLoading) {
+              return const Center(
+                child: CircularProgressIndicator(color: AppColors.yellowColor),
+              );
+            }
+            if (state is BrowseError) {
+              return Center(
+                child: Text(
+                  'Error: ${state.message}',
+                  style: const TextStyle(color: AppColors.whiteColor),
                 ),
+              );
+            }
+            if (state is BrowseLoaded) {
+              final genres = state.genres;
 
-                const SizedBox(height: 20),
+              _tabController ??= TabController(length: genres.length, vsync: this)
+                ..addListener(() => setState(() {}));
 
-                Expanded(
-                  child: TabBarView(
-                    controller: _tabController,
-                    children: genres.map((genre) {
-                      final movies = state.moviesByGenre[genre] ?? [];
-                      if (movies.isEmpty) {
-                        return const Center(
-                          child: Text(
-                            'No movies',
-                            style: TextStyle(color: Colors.white),
-                          ),
-                        );
-                      }
-
-                      return GridView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          childAspectRatio: 0.58,
-                          crossAxisSpacing: 15,
-                          mainAxisSpacing: 20,
-                        ),
-                        itemCount: movies.length,
-                        itemBuilder: (context, index) {
-                          final movie = movies[index];
-
-                          return GestureDetector(
-                            onTap: () => _openMovieDetails( movie),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(22),
-                              ),
-                              child: Stack(
-                                children: [
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(22),
-                                    child: Image.network(
-                                      movie.largeCoverImage,
-                                      fit: BoxFit.cover,
-                                      width: double.infinity,
-                                      height: double.infinity,
-                                    ),
-                                  ),
-                                  Positioned(
-                                    top: 10,
-                                    left: 10,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 5),
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withValues(alpha: 0.6),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Text(
-                                            movie.rating.toString(),
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 14,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          const Icon(
-                                            Icons.star,
-                                            color: Colors.yellow,
-                                            size: 16,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+              return Column(
+                children: [
+                  const SizedBox(height: 16),
+                  _GenreChips(
+                    genres: genres,
+                    selectedIndex: _tabController!.index,
+                    onSelected: (i) => _tabController!.animateTo(i),
+                  ),
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: genres.map((genre) {
+                        final movies = state.moviesByGenre[genre] ?? [];
+                        if (movies.isEmpty) {
+                          return const Center(
+                            child: Text(
+                              'No movies',
+                              style: TextStyle(color: AppColors.whiteColor),
                             ),
                           );
-                        },
-                      );
-                    }).toList(),
+                        }
+                        return _MoviesGrid(
+                          movies: movies,
+                          onTap: _openMovieDetails,
+                        );
+                      }).toList(),
+                    ),
                   ),
-                ),
-              ],
-            );
-          }
+                ],
+              );
+            }
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+  }
+}
 
-          return const SizedBox.shrink();
+class _GenreChips extends StatelessWidget {
+  const _GenreChips({
+    required this.genres,
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  final List<String> genres;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 55,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        itemCount: genres.length,
+        itemBuilder: (context, i) {
+          final selected = selectedIndex == i;
+          return GestureDetector(
+            onTap: () => onSelected(i),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              margin: const EdgeInsets.symmetric(horizontal: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+              decoration: BoxDecoration(
+                color: selected ? AppColors.yellowColor : AppColors.blackColor,
+                border: Border.all(color: AppColors.yellowColor, width: 2),
+                borderRadius: BorderRadius.circular(25),
+              ),
+              child: Text(
+                genres[i],
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: selected ? AppColors.blackColor : AppColors.yellowColor,
+                ),
+              ),
+            ),
+          );
         },
       ),
+    );
+  }
+}
+
+class _MoviesGrid extends StatelessWidget {
+  const _MoviesGrid({required this.movies, required this.onTap});
+
+  final List<Movie> movies;
+  final ValueChanged<Movie> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      // Column count grows with the screen width (2 on phones, more on
+      // tablets / desktop) instead of being fixed.
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 220,
+        childAspectRatio: 0.58,
+        crossAxisSpacing: 15,
+        mainAxisSpacing: 20,
+      ),
+      itemCount: movies.length,
+      itemBuilder: (context, index) {
+        final movie = movies[index];
+        return GestureDetector(
+          onTap: () => onTap(movie),
+          child: _MovieTile(movie: movie),
+        );
+      },
+    );
+  }
+}
+
+class _MovieTile extends StatelessWidget {
+  const _MovieTile({required this.movie});
+
+  final Movie movie;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Image.network(
+              movie.largeCoverImage,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                color: Colors.grey[850],
+                child: const Icon(Icons.movie, color: Colors.white54),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 10,
+          left: 10,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: AppColors.blackColor.withValues(alpha: 0.6),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Text(
+                  movie.rating.toString(),
+                  style: const TextStyle(
+                    color: AppColors.whiteColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Icon(Icons.star, color: AppColors.yellowColor, size: 16),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
