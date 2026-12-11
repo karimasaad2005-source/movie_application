@@ -1,18 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../common/app_assets.dart';
 import '../../common/app_color.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
+import '../../features/auth/presentation/screens/reset_password_screen.dart';
+import '../../features/profile/data/profile_repository.dart';
+import '../../features/profile/data/user_profile.dart';
+import '../../features/profile/presentation/bloc/profile_bloc.dart';
+import '../../features/profile/presentation/screens/update_profile_screen.dart';
 
-/// Temporary screen. It will be rebuilt with real profile data later.
+
+const List<String> kAvatars = [
+  AppAssets.avatar1,
+  AppAssets.avatar2,
+  AppAssets.avatar3,
+];
+
 class ProfileTab extends StatelessWidget {
   const ProfileTab({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => AuthBloc(context.read<AuthRepository>()),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (context) => ProfileBloc(context.read<ProfileRepository>())
+            ..add(ProfileStarted()),
+        ),
+        BlocProvider(
+          create: (context) => AuthBloc(context.read<AuthRepository>()),
+        ),
+      ],
       child: const _ProfileView(),
     );
   }
@@ -35,27 +56,152 @@ class _ProfileView extends StatelessWidget {
       },
       child: Scaffold(
         backgroundColor: AppColors.blackColor,
-        body: Center(
+        body: SafeArea(
+          child: BlocBuilder<ProfileBloc, ProfileState>(
+            builder: (context, state) => switch (state) {
+              ProfileLoading() => const Center(
+                child: CircularProgressIndicator(
+                  color: AppColors.yellowColor,
+                ),
+              ),
+              ProfileFailure() => _buildError(context, state.message),
+              ProfileLoaded() => _buildContent(context, state.profile),
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildError(BuildContext context, String message) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.error_outline, color: Colors.red, size: 60),
+          const SizedBox(height: 16),
+          Text(message, style: const TextStyle(color: AppColors.whiteColor)),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: () => context.read<ProfileBloc>().add(ProfileStarted()),
+            child: const Text('Retry'),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: () =>
+                context.read<AuthBloc>().add(const LogoutRequested()),
+            child: const Text('Logout'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, UserProfile profile) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Profile (coming soon)',
-                style: TextStyle(color: AppColors.whiteColor),
+              CircleAvatar(
+                radius: 52,
+                backgroundImage: AssetImage(kAvatars[profile.avaterId - 1]),
               ),
-              const SizedBox(height: 24),
-              ElevatedButton(
+              const SizedBox(height: 16),
+              Text(
+                profile.name,
+                style: const TextStyle(
+                  color: AppColors.whiteColor,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                profile.email,
+                style: const TextStyle(color: Colors.white70),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                profile.phone,
+                style: const TextStyle(color: Colors.white70),
+              ),
+              const SizedBox(height: 32),
+              _ActionButton(
+                label: 'Edit Profile',
+                onPressed: () {
+                  final bloc = context.read<ProfileBloc>();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => BlocProvider.value(
+                        value: bloc,
+                        child: const UpdateProfileScreen(),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              _ActionButton(
+                label: 'Reset Password',
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const ResetPasswordScreen(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              _ActionButton(
+                label: 'Logout',
+                filled: false,
                 onPressed: () =>
                     context.read<AuthBloc>().add(const LogoutRequested()),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.yellowColor,
-                  foregroundColor: AppColors.blackColor,
-                ),
-                child: const Text('Logout'),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.label,
+    required this.onPressed,
+    this.filled = true,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 50,
+      child: ElevatedButton(
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor:
+          filled ? AppColors.yellowColor : Colors.transparent,
+          foregroundColor:
+          filled ? AppColors.blackColor : AppColors.yellowColor,
+          side: filled
+              ? null
+              : const BorderSide(color: AppColors.yellowColor),
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        child: Text(label, style: const TextStyle(fontSize: 16)),
       ),
     );
   }

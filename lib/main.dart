@@ -7,6 +7,7 @@ import 'core/network/dio_client.dart';
 import 'core/storage/token_storage.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/splash/presentation/splash_screen.dart';
+import 'features/profile/data/profile_repository.dart';
 import 'repository/movie_repository.dart';
 
 void main() {
@@ -45,7 +46,7 @@ class _MovieAppState extends State<MovieApp> {
   void _backToSplash() {
     _navigatorKey.currentState?.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const SplashScreen()),
-      (_) => false,
+          (_) => false,
     );
   }
 
@@ -58,13 +59,16 @@ class _MovieAppState extends State<MovieApp> {
         RepositoryProvider<MovieRepository>(
           create: (_) => MovieRepository(dioClient: _dioClient),
         ),
+        RepositoryProvider<ProfileRepository>(
+          create: (_) => ProfileRepository(dioClient: _dioClient),
+        ),
       ],
       child: MultiBlocProvider(
         providers: [
           BlocProvider(
-            create: (context) =>
-                BrowseBloc(movieRepository: context.read<MovieRepository>())
-                  ..add(FetchBrowse()),
+            create: (context) => BrowseBloc(
+              movieRepository: context.read<MovieRepository>(),
+            )..add(FetchBrowse()),
           ),
         ],
         child: MaterialApp(
