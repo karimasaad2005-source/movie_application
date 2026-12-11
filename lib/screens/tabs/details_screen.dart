@@ -1,184 +1,272 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-class DetailsScreen extends StatefulWidget {
+import '../../bloc/details_bloc.dart';
+import '../../common/app_color.dart';
+import '../../model/movie_details_model.dart';
+import '../../model/movie_model.dart';
+import '../../repository/movie_repository.dart';
+
+class DetailsScreen extends StatelessWidget {
+  const DetailsScreen({
+    super.key,
+    required this.movieId,
+    required this.posterUrl,
+    required this.title,
+    // Kept only so old callers that pass `movie: ''` still compile.
+    String movie = '',
+  });
+
   final int movieId;
   final String posterUrl;
   final String title;
 
-  const DetailsScreen({
-    Key? key,
-    required this.movieId,
-    required this.posterUrl,
-    required this.title, required String movie,
-  }) : super(key: key);
-
   @override
-  _DetailsScreenState createState() => _DetailsScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (context) =>
+      DetailsBloc(context.read<MovieRepository>())..add(DetailsStarted(movieId)),
+      child: _DetailsView(movieId: movieId, posterUrl: posterUrl),
+    );
+  }
 }
 
-class _DetailsScreenState extends State<DetailsScreen> {
-  Map<String, dynamic>? movieDetails;
-  bool isLoading = true;
+class _DetailsView extends StatelessWidget {
+  const _DetailsView({required this.movieId, required this.posterUrl});
 
-  @override
-  void initState() {
-    super.initState();
-    loadMovieDetails();
-  }
-
-  Future<void> loadMovieDetails() async {
-    try {
-      final response = await http.get(
-        Uri.parse(
-            'https://yts.lt/api/v2/movie_details.json?movie_id=${widget.movieId}&with_cast=true'),
-      );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        setState(() {
-          movieDetails = data['data']['movie'];
-          isLoading = false;
-        });
-      } else {
-        setState(() => isLoading = false);
-      }
-    } catch (e) {
-      setState(() => isLoading = false);
-      print('Error loading movie details: $e');
-    }
-  }
+  final int movieId;
+  final String posterUrl;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF1a1a1a),
-      body: isLoading
-          ? const Center(
-          child: CircularProgressIndicator(color: Colors.amber))
-          : movieDetails == null
-          ? const Center(
-        child: Text(
-          'Failed to load movie details',
-          style: TextStyle(color: Colors.white),
-        ),
-      )
-          : SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      backgroundColor: AppColors.blackColor,
+      body: BlocBuilder<DetailsBloc, DetailsState>(
+        builder: (context, state) => switch (state) {
+          DetailsLoading() => const Center(
+            child: CircularProgressIndicator(color: AppColors.yellowColor),
+          ),
+          DetailsFailure() => _buildError(context, state.message),
+          DetailsLoaded() => _buildContent(context, state),
+        },
+      ),
+    );
+  }
 
-            Stack(
+  Widget _buildError(BuildContext context, String message) {
+    return SafeArea(
+      child: Stack(
+        children: [
+          const Positioned(top: 8, left: 8, child: _BackButton()),
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline, color: Colors.red, size: 60),
+                const SizedBox(height: 16),
+                Text(message,
+                    style: const TextStyle(color: AppColors.whiteColor)),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () =>
+                      context.read<DetailsBloc>().add(DetailsStarted(movieId)),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, DetailsLoaded state) {
+    final d = state.details;
+    final headerHeight = MediaQuery.of(context).size.height * 0.55;
+
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Header(details: d, posterUrl: posterUrl, height: headerHeight),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Wrap(
+              alignment: WrapAlignment.spaceEvenly,
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                _StatChip(Icons.star, Colors.amber, d.rating.toString()),
+                _StatChip(Icons.thumb_up, Colors.blue, d.likes.toString()),
+                _StatChip(
+                    Icons.download, Colors.green, d.downloads.toString()),
+              ],
+            ),
+          ),
+          if (d.screenshots.isNotEmpty) ...[
+            const _SectionTitle('Screen Shots'),
+            const SizedBox(height: 10),
+            for (final url in d.screenshots)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(
+                    url,
+                    height: 160,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox(height: 160),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 10),
+          ],
+          if (state.similar.isNotEmpty) ...[
+            const _SectionTitle('Similar'),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 200,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                itemCount: state.similar.length,
+                itemBuilder: (context, i) =>
+                    _SimilarCard(movie: state.similar[i]),
+              ),
+            ),
+            const SizedBox(height: 20),
+          ],
+          const _SectionTitle('Summary'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+            child: Text(
+              d.description,
+              style: TextStyle(
+                color: AppColors.whiteColor.withValues(alpha: 0.7),
+                fontSize: 14,
+                height: 1.5,
+              ),
+            ),
+          ),
+          if (d.cast.isNotEmpty) ...[
+            const _SectionTitle('Cast'),
+            const SizedBox(height: 10),
+            for (final member in d.cast.take(5)) _CastRow(member: member),
+          ],
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                _InfoRow(
+                  'Genre',
+                  d.genres.isEmpty ? 'N/A' : d.genres.join(', '),
+                ),
+                _InfoRow(
+                  'Duration',
+                  d.runtime == 0 ? 'N/A' : '${d.runtime} mins',
+                ),
+                _InfoRow('Released', d.year == 0 ? 'N/A' : d.year.toString()),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+        ],
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.details,
+    required this.posterUrl,
+    required this.height,
+  });
+
+  final MovieDetails details;
+  final String posterUrl;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final image =
+    details.backgroundImage.isNotEmpty ? details.backgroundImage : posterUrl;
+
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.network(
+            image,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Container(color: Colors.grey[900]),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.transparent,
+                  AppColors.blackColor.withValues(alpha: 0.7),
+                  AppColors.blackColor,
+                ],
+              ),
+            ),
+          ),
+          const SafeArea(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: EdgeInsets.all(8),
+                child: _BackButton(),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 Container(
-                  height: 500,
+                  width: 70,
+                  height: 70,
+                  decoration: const BoxDecoration(
+                    color: Colors.amber,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.play_arrow,
+                      color: Colors.black, size: 40),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  details.title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.whiteColor,
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  details.year == 0 ? '' : details.year.toString(),
+                  style: TextStyle(
+                    color: AppColors.whiteColor.withValues(alpha: 0.7),
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
                   width: double.infinity,
-                  decoration: BoxDecoration(
-                    image: DecorationImage(
-                      image: NetworkImage(widget.posterUrl),
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          const Color(0xFF1a1a1a).withOpacity(0.7),
-                          const Color(0xFF1a1a1a),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
-
-                Positioned(
-                  top: 40,
-                  left: 20,
-                  child: GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.5),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.arrow_back,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-
-
-                Positioned(
-                  bottom: 150,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Container(
-                      width: 70,
-                      height: 70,
-                      decoration: BoxDecoration(
-                        color: Colors.amber,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.play_arrow,
-                        color: Colors.black,
-                        size: 40,
-                      ),
-                    ),
-                  ),
-                ),
-
-
-                Positioned(
-                  bottom: 60,
-                  left: 20,
-                  right: 20,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Text(
-                        movieDetails!['title'] ?? widget.title,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        movieDetails!['year']?.toString() ?? '',
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.7),
-                          fontSize: 16,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-
-                Positioned(
-                  bottom: 10,
-                  left: 20,
-                  right: 20,
                   child: ElevatedButton(
-                    onPressed: () {
-
-                    },
+                    onPressed: () {},
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.red,
-                      padding:
-                      const EdgeInsets.symmetric(vertical: 15),
+                      padding: const EdgeInsets.symmetric(vertical: 15),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -195,242 +283,56 @@ class _DetailsScreenState extends State<DetailsScreen> {
                 ),
               ],
             ),
-
-
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildRatingItem(
-                    Icons.star,
-                    Colors.amber,
-                    movieDetails!['rating']?.toString() ?? '0',
-                  ),
-                  _buildRatingItem(
-                    Icons.thumb_up,
-                    Colors.blue,
-                    movieDetails!['like_count']?.toString() ?? '0',
-                  ),
-                  _buildRatingItem(
-                    Icons.remove_red_eye,
-                    Colors.green,
-                    movieDetails!['download_count']?.toString() ??
-                        '0',
-                  ),
-                ],
-              ),
-            ),
-
-
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Seven Devils',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    height: 150,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      image: DecorationImage(
-                        image: NetworkImage(
-                            movieDetails!['background_image'] ??
-                                widget.posterUrl),
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Similar',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    height: 200,
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: 4,
-                      itemBuilder: (context, index) {
-                        return Container(
-                          width: 130,
-                          margin: const EdgeInsets.only(right: 10),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            image: DecorationImage(
-                              image: NetworkImage(widget.posterUrl),
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Summary',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    movieDetails!['description_full'] ??
-                        'No description available',
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.7),
-                      fontSize: 14,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-
-            if (movieDetails!['cast'] != null &&
-                (movieDetails!['cast'] as List).isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Cast',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    ...(movieDetails!['cast'] as List)
-                        .take(5)
-                        .map((cast) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 15),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 25,
-                              backgroundImage: NetworkImage(
-                                cast['url_small_image'] ?? '',
-                              ),
-                              onBackgroundImageError: (_, __) {},
-                              child: cast['url_small_image'] == null
-                                  ? const Icon(Icons.person)
-                                  : null,
-                            ),
-                            const SizedBox(width: 15),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment:
-                                CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    cast['name'] ?? 'Unknown',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Character: ${cast['character_name'] ?? 'Unknown'}',
-                                    style: TextStyle(
-                                      color: Colors.white
-                                          .withOpacity(0.6),
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  ],
-                ),
-              ),
-
-
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildDetailRow('Genre',
-                      (movieDetails!['genres'] as List?)?.join(', ') ?? 'N/A'),
-                  _buildDetailRow('Duration',
-                      '${movieDetails!['runtime'] ?? 'N/A'} mins'),
-                  _buildDetailRow(
-                      'Released', movieDetails!['year']?.toString() ?? 'N/A'),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 30),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+}
 
-  Widget _buildRatingItem(IconData icon, Color color, String value) {
+class _BackButton extends StatelessWidget {
+  const _BackButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => Navigator.pop(context),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Icon(Icons.arrow_back, color: Colors.white),
+      ),
+    );
+  }
+}
+
+class _StatChip extends StatelessWidget {
+  const _StatChip(this.icon, this.color, this.value);
+
+  final IconData icon;
+  final Color color;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.1),
+        color: Colors.white.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, color: color, size: 20),
           const SizedBox(width: 5),
           Text(
             value,
             style: const TextStyle(
-              color: Colors.white,
+              color: AppColors.whiteColor,
               fontSize: 16,
               fontWeight: FontWeight.bold,
             ),
@@ -439,27 +341,145 @@ class _DetailsScreenState extends State<DetailsScreen> {
       ),
     );
   }
+}
 
-  Widget _buildDetailRow(String label, String value) {
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: AppColors.whiteColor,
+          fontSize: 20,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+}
+
+class _SimilarCard extends StatelessWidget {
+  const _SimilarCard({required this.movie});
+
+  final Movie movie;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = movie.largeCoverImage;
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => DetailsScreen(
+            movieId: movie.id,
+            posterUrl: url,
+            title: movie.title,
+          ),
+        ),
+      ),
+      child: Container(
+        width: 130,
+        margin: const EdgeInsets.only(right: 10),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.network(
+            url,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Container(color: Colors.grey[800]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CastRow extends StatelessWidget {
+  const _CastRow({required this.member});
+
+  final CastMember member;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 15),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 25,
+            backgroundColor: Colors.grey[800],
+            backgroundImage: member.imageUrl.isNotEmpty
+                ? NetworkImage(member.imageUrl)
+                : null,
+            onBackgroundImageError: member.imageUrl.isNotEmpty ? (_, __) {} : null,
+            child: member.imageUrl.isEmpty
+                ? const Icon(Icons.person, color: Colors.white)
+                : null,
+          ),
+          const SizedBox(width: 15),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  member.name,
+                  style: const TextStyle(
+                    color: AppColors.whiteColor,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  'Character: ${member.character}',
+                  style: TextStyle(
+                    color: AppColors.whiteColor.withValues(alpha: 0.6),
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
             width: 100,
             child: Text(
               label,
               style: TextStyle(
-                color: Colors.white.withOpacity(0.6),
+                color: AppColors.whiteColor.withValues(alpha: 0.6),
                 fontSize: 14,
               ),
             ),
           ),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: AppColors.whiteColor,
+                fontSize: 14,
+              ),
             ),
           ),
         ],

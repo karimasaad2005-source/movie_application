@@ -1,8 +1,9 @@
 import 'package:dio/dio.dart';
 
+import '../core/constants/api_constants.dart';
 import '../core/network/api_exception.dart';
 import '../core/network/dio_client.dart';
-import '../core/constants/api_constants.dart';
+import '../model/movie_details_model.dart';
 import '../model/movie_model.dart';
 
 class MovieRepository {
@@ -19,7 +20,6 @@ class MovieRepository {
       'page': page,
       'limit': limit,
     };
-
     if (genre != null && genre != 'All' && genre.isNotEmpty) {
       params['genre'] = genre;
     }
@@ -29,10 +29,43 @@ class MovieRepository {
         ApiConstants.listMovies,
         queryParameters: params,
       );
-
       final moviesJson = response.data['data']?['movies'] as List<dynamic>?;
       if (moviesJson == null) return [];
+      return moviesJson
+          .map((m) => Movie.fromJson(m as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
 
+  /// Movies for the Home screen (uses the same request as Browse).
+  Future<List<Movie>> fetchHomeMovies({int limit = 20}) {
+    return fetchMovies(limit: limit);
+  }
+
+  Future<MovieDetails> fetchMovieDetails(int movieId) async {
+    try {
+      final response = await _dio.get(
+        'movie_details.json',
+        queryParameters: {'movie_id': movieId, 'with_cast': true},
+      );
+      final movie = response.data['data']?['movie'];
+      if (movie == null) throw Exception('Movie not found');
+      return MovieDetails.fromJson(movie as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  Future<List<Movie>> fetchSuggestions(int movieId) async {
+    try {
+      final response = await _dio.get(
+        'movie_suggestions.json',
+        queryParameters: {'movie_id': movieId},
+      );
+      final moviesJson = response.data['data']?['movies'] as List<dynamic>?;
+      if (moviesJson == null) return [];
       return moviesJson
           .map((m) => Movie.fromJson(m as Map<String, dynamic>))
           .toList();
@@ -44,11 +77,9 @@ class MovieRepository {
   Future<List<String>> fetchGenresSample() async {
     final movies = await fetchMovies(page: 1, limit: 50);
     final genres = <String>{};
-
     for (final movie in movies) {
       genres.addAll(movie.genres);
     }
-
     final sorted = genres.toList()..sort();
     return ['All', ...sorted];
   }

@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../bloc/browse_bloc.dart';
 import '../../bloc/browse_state.dart';
 import '../../model/movie_model.dart';
-import '../details/movie_details_placeholder.dart';
+import 'details_screen.dart';
 
 
 
@@ -28,7 +28,11 @@ class _BrowsePageState extends State<BrowsePage> with TickerProviderStateMixin {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => MovieDetailsPlaceholder(movie: movie),
+        builder: (_) => DetailsScreen(
+          movieId: movie.id,
+          posterUrl: movie.largeCoverImage,
+          title: movie.title,
+        ),
       ),
     );
   }
