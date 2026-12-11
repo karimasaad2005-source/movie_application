@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:movie_app/screens/onboard/onboarding_screen.dart';
 
 import '../../../../common/app_assets.dart';
 import '../../../../common/app_color.dart';
 import '../../../../screens/main_layer_screen.dart';
-import '../../../../screens/onboard/onboarding1.dart';
 import '../../data/auth_repository.dart';
 import '../../presentation/bloc/auth_bloc.dart';
 
@@ -35,7 +35,7 @@ class _SplashViewState extends State<_SplashView> {
   Future<void> _onStateChanged(BuildContext context, AuthState state) async {
     final Widget? next = switch (state) {
       AuthAuthenticated() => const MainLayer(),
-      AuthUnauthenticated() => const Onboarding1(),
+      AuthUnauthenticated() => const OnboardingScreen(),
       _ => null,
     };
     if (next == null) return;
