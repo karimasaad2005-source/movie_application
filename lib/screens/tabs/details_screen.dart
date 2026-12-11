@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../bloc/details_bloc.dart';
 import '../../common/app_color.dart';
+import '../../features/favorites/data/favorite_movie.dart';
+import '../../features/favorites/presentation/widgets/favorite_button.dart';
 import '../../model/movie_details_model.dart';
 import '../../model/movie_model.dart';
 import '../../repository/movie_repository.dart';
@@ -24,8 +26,8 @@ class DetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) =>
-      DetailsBloc(context.read<MovieRepository>())..add(DetailsStarted(movieId)),
+      create: (context) => DetailsBloc(context.read<MovieRepository>())
+        ..add(DetailsStarted(movieId)),
       child: _DetailsView(movieId: movieId, posterUrl: posterUrl),
     );
   }
@@ -190,8 +192,9 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final image =
-    details.backgroundImage.isNotEmpty ? details.backgroundImage : posterUrl;
+    final image = details.backgroundImage.isNotEmpty
+        ? details.backgroundImage
+        : posterUrl;
 
     return SizedBox(
       height: height,
@@ -217,12 +220,31 @@ class _Header extends StatelessWidget {
               ),
             ),
           ),
+          // Back button (top left)
           const SafeArea(
             child: Align(
               alignment: Alignment.topLeft,
               child: Padding(
                 padding: EdgeInsets.all(8),
                 child: _BackButton(),
+              ),
+            ),
+          ),
+          // Heart button (top right)
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: FavoriteButton(
+                  movie: FavoriteMovie(
+                    movieId: details.id.toString(),
+                    name: details.title,
+                    rating: details.rating,
+                    imageUrl: posterUrl,
+                    year: details.year.toString(),
+                  ),
+                ),
               ),
             ),
           ),
@@ -416,7 +438,8 @@ class _CastRow extends StatelessWidget {
             backgroundImage: member.imageUrl.isNotEmpty
                 ? NetworkImage(member.imageUrl)
                 : null,
-            onBackgroundImageError: member.imageUrl.isNotEmpty ? (_, __) {} : null,
+            onBackgroundImageError:
+            member.imageUrl.isNotEmpty ? (_, __) {} : null,
             child: member.imageUrl.isEmpty
                 ? const Icon(Icons.person, color: Colors.white)
                 : null,

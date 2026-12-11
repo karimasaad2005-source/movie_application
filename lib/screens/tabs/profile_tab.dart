@@ -7,11 +7,13 @@ import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/reset_password_screen.dart';
+import '../../features/favorites/data/favorites_repository.dart';
+import '../../features/favorites/presentation/cubit/favorites_cubit.dart';
 import '../../features/profile/data/profile_repository.dart';
 import '../../features/profile/data/user_profile.dart';
 import '../../features/profile/presentation/bloc/profile_bloc.dart';
 import '../../features/profile/presentation/screens/update_profile_screen.dart';
-
+import 'details_screen.dart';
 
 const List<String> kAvatars = [
   AppAssets.avatar1,
@@ -32,6 +34,10 @@ class ProfileTab extends StatelessWidget {
         ),
         BlocProvider(
           create: (context) => AuthBloc(context.read<AuthRepository>()),
+        ),
+        BlocProvider(
+          create: (context) =>
+          FavoritesCubit(context.read<FavoritesRepository>())..load(),
         ),
       ],
       child: const _ProfileView(),
@@ -98,13 +104,12 @@ class _ProfileView extends StatelessWidget {
   }
 
   Widget _buildContent(BuildContext context, UserProfile profile) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
               CircleAvatar(
                 radius: 52,
@@ -129,7 +134,7 @@ class _ProfileView extends StatelessWidget {
                 profile.phone,
                 style: const TextStyle(color: Colors.white70),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 24),
               _ActionButton(
                 label: 'Edit Profile',
                 onPressed: () {
@@ -162,10 +167,134 @@ class _ProfileView extends StatelessWidget {
                 onPressed: () =>
                     context.read<AuthBloc>().add(const LogoutRequested()),
               ),
+              const SizedBox(height: 32),
+              const _WatchList(),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _WatchList extends StatelessWidget {
+  const _WatchList();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Watch List',
+          style: TextStyle(
+            color: AppColors.whiteColor,
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 12),
+        BlocBuilder<FavoritesCubit, FavoritesState>(
+          builder: (context, state) => switch (state) {
+            FavoritesLoading() => const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: AppColors.yellowColor,
+                ),
+              ),
+            ),
+            FavoritesFailure() => Column(
+              children: [
+                Text(
+                  state.message,
+                  style: const TextStyle(color: Colors.white70),
+                ),
+                TextButton(
+                  onPressed: () => context.read<FavoritesCubit>().load(),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+            FavoritesLoaded() => state.items.isEmpty
+                ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: Text(
+                  'Your Watch List is empty',
+                  style: TextStyle(color: Colors.white60),
+                ),
+              ),
+            )
+                : SizedBox(
+              height: 220,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: state.items.length,
+                itemBuilder: (context, i) {
+                  final item = state.items[i];
+                  return GestureDetector(
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => DetailsScreen(
+                            movieId: int.tryParse(item.movieId) ?? 0,
+                            posterUrl: item.imageUrl,
+                            title: item.name,
+                          ),
+                        ),
+                      );
+                      // The user may have removed it from Details.
+                      if (context.mounted) {
+                        context.read<FavoritesCubit>().load();
+                      }
+                    },
+                    child: Container(
+                      width: 120,
+                      margin: const EdgeInsets.only(right: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.network(
+                                item.imageUrl,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Container(
+                                  color: Colors.grey[800],
+                                  child: const Center(
+                                    child: Icon(
+                                      Icons.movie,
+                                      color: Colors.white54,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            item.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          },
+        ),
+      ],
     );
   }
 }

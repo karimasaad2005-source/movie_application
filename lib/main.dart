@@ -7,6 +7,7 @@ import 'core/network/dio_client.dart';
 import 'core/storage/token_storage.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/splash/presentation/splash_screen.dart';
+import 'features/favorites/data/favorites_repository.dart';
 import 'features/profile/data/profile_repository.dart';
 import 'repository/movie_repository.dart';
 
@@ -61,6 +62,9 @@ class _MovieAppState extends State<MovieApp> {
         ),
         RepositoryProvider<ProfileRepository>(
           create: (_) => ProfileRepository(dioClient: _dioClient),
+        ),
+        RepositoryProvider<FavoritesRepository>(
+          create: (_) => FavoritesRepository(dioClient: _dioClient),
         ),
       ],
       child: MultiBlocProvider(
