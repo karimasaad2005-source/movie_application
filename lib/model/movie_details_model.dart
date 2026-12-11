@@ -30,6 +30,7 @@ class MovieDetails {
     required this.genres,
     required this.description,
     required this.backgroundImage,
+    required this.coverImage,
     required this.screenshots,
     required this.cast,
   });
@@ -44,6 +45,7 @@ class MovieDetails {
   final List<String> genres;
   final String description;
   final String backgroundImage;
+  final String coverImage;
   final List<String> screenshots;
   final List<CastMember> cast;
 
@@ -74,6 +76,9 @@ class MovieDetails {
           : 'No description available',
       backgroundImage: json['background_image_original'] as String? ??
           json['background_image'] as String? ??
+          '',
+      coverImage: json['large_cover_image'] as String? ??
+          json['medium_cover_image'] as String? ??
           '',
       screenshots: shots,
       cast: (json['cast'] as List<dynamic>?)

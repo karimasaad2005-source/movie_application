@@ -9,6 +9,7 @@ import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/reset_password_screen.dart';
 import '../../features/favorites/data/favorites_repository.dart';
 import '../../features/favorites/presentation/cubit/favorites_cubit.dart';
+import '../../features/history/presentation/widgets/history_list.dart';
 import '../../features/profile/data/profile_repository.dart';
 import '../../features/profile/data/user_profile.dart';
 import '../../features/profile/presentation/bloc/profile_bloc.dart';
@@ -169,6 +170,9 @@ class _ProfileView extends StatelessWidget {
               ),
               const SizedBox(height: 32),
               const _WatchList(),
+              const SizedBox(height: 24),
+              const HistoryList(),
+              const SizedBox(height: 24),
             ],
           ),
         ),

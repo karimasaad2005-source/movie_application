@@ -5,6 +5,7 @@ import '../../bloc/details_bloc.dart';
 import '../../common/app_color.dart';
 import '../../features/favorites/data/favorite_movie.dart';
 import '../../features/favorites/presentation/widgets/favorite_button.dart';
+import '../../features/history/data/history_repository.dart';
 import '../../model/movie_details_model.dart';
 import '../../model/movie_model.dart';
 import '../../repository/movie_repository.dart';
@@ -26,8 +27,10 @@ class DetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => DetailsBloc(context.read<MovieRepository>())
-        ..add(DetailsStarted(movieId)),
+      create: (context) => DetailsBloc(
+        context.read<MovieRepository>(),
+        HistoryRepository(),
+      )..add(DetailsStarted(movieId)),
       child: _DetailsView(movieId: movieId, posterUrl: posterUrl),
     );
   }
