@@ -7,7 +7,7 @@ import '../screens/tabs/details_screen.dart';
 class ActionMovieCard extends StatelessWidget {
   final Movie movie;
 
-  const ActionMovieCard({Key? key, required this.movie}) : super(key: key);
+  const ActionMovieCard({super.key, required this.movie});
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +44,7 @@ class ActionMovieCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.3),
+                    color: Colors.black.withValues(alpha: 0.3),
                     blurRadius: 5,
                     offset: const Offset(0, 3),
                   ),
@@ -73,7 +73,7 @@ class ActionMovieCard extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                         decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.6),
+                          color: Colors.black.withValues(alpha: 0.6),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Row(

@@ -1,260 +1,173 @@
-import 'dart:convert';
-import 'package:flutter/material.dart';
 import 'package:carousel_slider/carousel_slider.dart';
-import 'package:http/http.dart' as http;
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../model/movie_model.dart';
+import '../../bloc/home_bloc.dart';
+import '../../common/app_color.dart';
+import '../../repository/movie_repository.dart';
 import '../../widget/action_movie.dart';
 import '../../widget/amovie_card.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
-  _HomeScreenState createState() => _HomeScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (context) =>
+      HomeBloc(context.read<MovieRepository>())..add(HomeStarted()),
+      child: const _HomeView(),
+    );
+  }
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  List<Movie> nowPlayingMovies = [];
-  List<Movie> actionMovies = [];
-  bool isLoading = true;
-  int currentCarouselIndex = 0;
-  String errorMessage = '';
+class _HomeView extends StatefulWidget {
+  const _HomeView();
 
   @override
-  void initState() {
-    super.initState();
-    loadMovies();
-  }
+  State<_HomeView> createState() => _HomeViewState();
+}
 
-  Future<void> loadMovies() async {
-
-    final domains = [
-      'https://yts.lt/api/v2/list_movies.json?limit=20',
-      'https://yts.lt/api/v2/movie_suggestions.json?limit=20',
-      'https://yts.torrentbay.st/api/v2/list_movies.json?limit=20',
-    ];
-
-    for (String url in domains) {
-      try {
-        print('🔍 Trying: $url');
-
-        final response = await http.get(
-          Uri.parse(url),
-        ).timeout(const Duration(seconds: 10));
-
-        print('📡 Status Code: ${response.statusCode}');
-
-        if (response.statusCode == 200) {
-          final data = json.decode(response.body);
-          print('📦 Response Data: ${data.toString().substring(0, 200)}...');
-
-
-          if (data['data'] != null && data['data']['movies'] != null) {
-            final moviesJson = data['data']['movies'] as List<dynamic>;
-            print('🎬 Movies Count: ${moviesJson.length}');
-
-            if (moviesJson.isNotEmpty) {
-              final moviesList = moviesJson.map((json) {
-                try {
-                  return Movie.fromYtsJson(json);
-                } catch (e) {
-                  print('❌ Error parsing movie: $e');
-                  print('Movie JSON: $json');
-                  return null;
-                }
-              }).whereType<Movie>().toList();
-
-              setState(() {
-                nowPlayingMovies = moviesList.take(5).toList();
-                actionMovies = moviesList.take(10).toList();
-                isLoading = false;
-                errorMessage = '';
-              });
-
-              print('✅ Success! Loaded ${moviesList.length} movies');
-              return;
-            }
-          } else {
-            print('⚠️ No movies in response');
-          }
-        } else {
-          print('❌ Failed with status: ${response.statusCode}');
-        }
-      } catch (e) {
-        print('❌ Error with $url: $e');
-      }
-    }
-
-
-    setState(() {
-      isLoading = false;
-      errorMessage = 'Failed to load movies. Check console for details.';
-    });
-  }
+class _HomeViewState extends State<_HomeView> {
+  int _carouselIndex = 0;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
+      backgroundColor: AppColors.blackColor,
+      body: BlocBuilder<HomeBloc, HomeState>(
+        builder: (context, state) => switch (state) {
+          HomeLoading() => const Center(
+            child: CircularProgressIndicator(color: AppColors.yellowColor),
+          ),
+          HomeFailure() => _buildError(context, state.message),
+          HomeLoaded() => _buildContent(state),
+        },
+      ),
+    );
+  }
+
+  Widget _buildError(BuildContext context, String message) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
+          const Icon(Icons.error_outline, color: Colors.red, size: 60),
+          const SizedBox(height: 16),
+          Text(message, style: const TextStyle(color: AppColors.whiteColor)),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: () => context.read<HomeBloc>().add(HomeStarted()),
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
+    );
+  }
 
-          if (!isLoading && nowPlayingMovies.isNotEmpty)
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 800),
-              child: Container(
-                key: ValueKey(currentCarouselIndex),
-                decoration: BoxDecoration(
-                  image: DecorationImage(
-                    image: NetworkImage(nowPlayingMovies[currentCarouselIndex].fullPosterUrl),
-                    fit: BoxFit.cover,
-                  ),
+  Widget _buildContent(HomeLoaded state) {
+    if (state.nowPlaying.isEmpty) {
+      return const Center(
+        child: Text(
+          'No movies found',
+          style: TextStyle(color: AppColors.whiteColor, fontSize: 18),
+        ),
+      );
+    }
+    final index = _carouselIndex.clamp(0, state.nowPlaying.length - 1);
+    return Stack(
+      children: [
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 800),
+          child: Container(
+            key: ValueKey(index),
+            decoration: BoxDecoration(
+              image: DecorationImage(
+                image: NetworkImage(state.nowPlaying[index].fullPosterUrl),
+                fit: BoxFit.cover,
+              ),
+            ),
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    AppColors.blackColor.withValues(alpha: 0.7),
+                    AppColors.blackColor.withValues(alpha: 0.85),
+                    AppColors.blackColor,
+                  ],
                 ),
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        const Color(0xFF1a1a1a).withValues(alpha: 0.7),
-                        const Color(0xFF1a1a1a).withValues(alpha: 0.85),
-                        const Color(0xFF1a1a1a),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            )
-          else
-            Container(color: const Color(0xFF1a1a1a)),
-
-
-          SafeArea(
-            child: isLoading
-                ? const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(color: Colors.amber),
-                  SizedBox(height: 20),
-                  Text(
-                    'Loading movies...',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                ],
-              ),
-            )
-                : errorMessage.isNotEmpty
-                ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error_outline,
-                      color: Colors.red, size: 60),
-                  const SizedBox(height: 20),
-                  Text(
-                    errorMessage,
-                    style: const TextStyle(color: Colors.white),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 20),
-                  ElevatedButton(
-                    onPressed: () {
-                      setState(() {
-                        isLoading = true;
-                        errorMessage = '';
-                      });
-                      loadMovies();
-                    },
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            )
-                : nowPlayingMovies.isEmpty
-                ? const Center(
-              child: Text(
-                'No movies found',
-                style: TextStyle(color: Colors.white, fontSize: 18),
-              ),
-            )
-                : SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 20),
-
-
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20),
-                    child: Text(
-                      'Available Now',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-
-                  CarouselSlider.builder(
-                    itemCount: nowPlayingMovies.length,
-                    options: CarouselOptions(
-                      height: 320,
-                      enlargeCenterPage: true,
-                      autoPlay: true,
-                      aspectRatio: 1.0,
-                      autoPlayInterval: const Duration(seconds: 3),
-                      viewportFraction: 0.55,
-                      onPageChanged: (index, reason) {
-                        setState(() {
-                          currentCarouselIndex = index;
-                        });
-                      },
-                    ),
-                    itemBuilder: (context, index, realIndex) {
-                      final movie = nowPlayingMovies[index];
-                      return MovieCard(movie: movie);
-                    },
-                  ),
-                  const SizedBox(height: 30),
-
-
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20),
-                    child: Text(
-                      'Watch Now',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-
-
-                  SizedBox(
-                    height: 250,
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 15),
-                      itemCount: actionMovies.length,
-                      itemBuilder: (context, index) {
-                        final movie = actionMovies[index];
-                        return ActionMovieCard(movie: movie);
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                ],
               ),
             ),
           ),
-        ],
+        ),
+        SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 20),
+                const _SectionTitle('Available Now', center: true),
+                const SizedBox(height: 20),
+                CarouselSlider.builder(
+                  itemCount: state.nowPlaying.length,
+                  options: CarouselOptions(
+                    height: 320,
+                    enlargeCenterPage: true,
+                    autoPlay: true,
+                    aspectRatio: 1.0,
+                    autoPlayInterval: const Duration(seconds: 3),
+                    viewportFraction: 0.55,
+                    onPageChanged: (i, _) => setState(() => _carouselIndex = i),
+                  ),
+                  itemBuilder: (context, i, _) =>
+                      MovieCard(movie: state.nowPlaying[i]),
+                ),
+                const SizedBox(height: 30),
+                const _SectionTitle('Watch Now'),
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 250,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 15),
+                    itemCount: state.watchNow.length,
+                    itemBuilder: (context, i) =>
+                        ActionMovieCard(movie: state.watchNow[i]),
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text, {this.center = false});
+
+  final String text;
+  final bool center;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: SizedBox(
+        width: double.infinity,
+        child: Text(
+          text,
+          textAlign: center ? TextAlign.center : TextAlign.start,
+          style: const TextStyle(
+            color: AppColors.whiteColor,
+            fontSize: 32,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
       ),
     );
   }

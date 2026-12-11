@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+
 class AppAssets{
   static const String splashScreenLogo="assets/images/splash_screen_logo.png";
   static const String routeLogo="assets/images/route_logo.png";
