@@ -16,8 +16,7 @@ class DetailsScreen extends StatelessWidget {
     required this.movieId,
     required this.posterUrl,
     required this.title,
-    // Kept only so old callers that pass `movie: ''` still compile.
-    String movie = '',
+
   });
 
   final int movieId;

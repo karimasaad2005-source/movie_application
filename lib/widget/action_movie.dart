@@ -27,7 +27,7 @@ class ActionMovieCard extends StatelessWidget {
             builder: (context) => DetailsScreen(
               movieId: movie.id,
               posterUrl: posterUrl,
-              title: movie.title, movie: '',
+              title: movie.title,
             ),
           ),
         );

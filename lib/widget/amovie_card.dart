@@ -25,7 +25,6 @@ class MovieCard extends StatelessWidget {
               movieId: movie.id,
               posterUrl: posterUrl,
               title: movie.title,
-              movie: '',
             ),
           ),
         );

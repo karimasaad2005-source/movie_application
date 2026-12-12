@@ -9,17 +9,12 @@ class AppAssets{
   static const String onboardingFour="assets/images/onboarding4.png";
   static const String onboardingFive="assets/images/onboarding5.png";
   static const String onboardingSix="assets/images/onboarding6.png";
-  static const String forgetPass="assets/images/Forgot password.png";
   static const String searchLogo="assets/images/search logo.png";
   static const String avatar1="assets/images/avatar1.png";
   static const String avatar2="assets/images/avatar2.png";
   static const String avatar3="assets/images/avatar3.png";
 
-  static const appLogo= 'assets/icons/Logo.png';
-  static const googleLogo= 'assets/icons/google.png';
-  static const arIcon= 'assets/icons/a flag.png';
-  static const enIcon= 'assets/icons/en flag.png';
-  static const editIcon= 'assets/icons/Note_Edit.svg';
+
   static const passwordIcon= 'assets/icons/password.svg';
   static const emailIcon= 'assets/icons/email.svg';
   static const searchIcon= 'assets/icons/search.svg';
